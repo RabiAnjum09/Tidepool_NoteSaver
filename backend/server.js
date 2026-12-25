@@ -27,6 +27,30 @@ const pool = mysql.createPool({
 
 app.use(express.json({ limit: '50kb' }));
 app.use(cookieParser());
+
+// Assignment 4: configurable homepage response delay.
+app.use(async (req, res, next) => {
+  if (req.method !== 'GET' || !['/', '/index.html'].includes(req.path)) {
+    return next();
+  }
+
+  try {
+    const delayFile = path.join(__dirname, '..', 'RESPONSE_DELAY');
+    const configuredDelay = Number(require('fs').readFileSync(delayFile, 'utf8').trim());
+    const delaySeconds = Number.isFinite(configuredDelay)
+      ? Math.max(0, Math.min(configuredDelay, 30))
+      : 0;
+
+    if (delaySeconds > 0) {
+      await new Promise(resolve => setTimeout(resolve, delaySeconds * 1000));
+    }
+
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
+
 app.use(express.static(path.join(__dirname, '..', 'frontend')));
 
 const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
