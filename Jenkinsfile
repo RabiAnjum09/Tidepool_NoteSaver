@@ -25,6 +25,17 @@ pipeline {
 
                     env.IMAGE_TAG = "${BUILD_NUMBER}-${env.GIT_SHORT}"
 
+                    if (env.COMMIT_EMAIL ==~ /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/ &&
+                        !env.COMMIT_EMAIL.endsWith('.compute.internal')) {
+
+                        sh "sudo /usr/local/sbin/update-alert-recipient '${env.COMMIT_EMAIL}'"
+                        echo "Alertmanager recipient updated from commit author."
+
+                    } else {
+                        env.COMMIT_EMAIL = ''
+                        echo "Commit author email is not usable; retaining current Alertmanager recipient."
+                    }
+
                     echo "Docker image tag: ${env.IMAGE_TAG}"
                 }
             }
@@ -86,7 +97,10 @@ pipeline {
     post {
         always {
             script {
-                if (env.COMMIT_EMAIL?.trim()) {
+                if (env.COMMIT_EMAIL?.trim() &&
+                    env.COMMIT_EMAIL ==~ /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/ &&
+                    !env.COMMIT_EMAIL.endsWith('.compute.internal')) {
+
                     try {
                         emailext(
                             to: env.COMMIT_EMAIL,
@@ -105,6 +119,9 @@ Jenkins build: ${env.BUILD_URL}
                     } catch (err) {
                         echo "Email notification could not be sent: ${err}"
                     }
+
+                } else {
+                    echo "No valid external commit author email; Jenkins notification skipped."
                 }
             }
         }
